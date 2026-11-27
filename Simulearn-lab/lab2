@@ -1,0 +1,185 @@
+# Highly Available Compute on AWS: EC2 Across Two Availability Zones
+
+A guided AWS SimuLearn lab (*Cloud First Steps*) built around a practical reliability problem: an island's **stabilization system** depends on a computational module running on-premises, and the proposed solution is to migrate that module to AWS and run it on **two EC2 instances in separate Availability Zones**, each with its own **Amazon EBS** volume.
+
+> **Scope note:** This repository documents the **Learn phase** (6 steps) of the lab, which is an architecture-level walkthrough. The lab's *Practice* and *DIY* phases are not covered here, and the project contains no application code. The [Hands-On Reproduction](#hands-on-reproduction) section gives standard AWS CLI steps to build the same architecture yourself; those steps are separate from the walkthrough itself.
+
+---
+
+## Table of Contents
+
+1. [Scenario](#scenario)
+2. [Solution Overview](#solution-overview)
+3. [Architecture](#architecture)
+4. [The 6 Steps](#the-6-steps)
+5. [Key Concepts](#key-concepts)
+6. [Hands-On Reproduction](#hands-on-reproduction)
+7. [Limitations and Design Notes](#limitations-and-design-notes)
+8. [Skills Demonstrated](#skills-demonstrated)
+9. [Possible Extensions](#possible-extensions)
+10. [Author](#author)
+
+---
+
+## Scenario
+
+| Item | Detail |
+|---|---|
+| Solution request | Deploy the stabilization system across two EC2 instances in separate Availability Zones |
+| Goal | Improve the stabilization system's reliability and availability by migrating its computational module from on-premises infrastructure to the AWS Global Infrastructure |
+| Region | US East (N. Virginia), `us-east-1` |
+| Availability Zones | `us-east-1a` and `us-east-1b` |
+| Compute | Amazon EC2 (Computational module A and B) |
+| Storage | Amazon EBS volume attached to each instance |
+| Connected system | Island stabilization system, which controls the stabilization devices |
+
+## Solution Overview
+
+The island's stabilization devices are controlled by a stabilization system whose computational module previously ran on-premises. In the target design:
+
+1. The module runs on **two EC2 instances**, one per Availability Zone.
+2. Each instance stores its data on an **EBS volume** in the same zone.
+3. The stabilization system reaches a module through its **public IP address or DNS name**.
+4. Because the modules sit in separate AZs, a problem in one zone does not take down the entire deployment.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    D[Stabilization devices] <--> S[Island stabilization system]
+
+    subgraph Region[AWS Region: us-east-1 / N. Virginia]
+        subgraph AZA[Availability Zone A: us-east-1a]
+            A[EC2: Computational module A] -->|Store data| EA[(Amazon EBS volume)]
+        end
+        subgraph AZB[Availability Zone B: us-east-1b]
+            B[EC2: Computational module B] -->|Store data| EB[(Amazon EBS volume)]
+        end
+    end
+
+    S -->|Access module via IP / DNS| A
+    S -->|Access module via IP / DNS| B
+```
+
+## The 6 Steps
+
+| Step | Topic | Takeaway |
+|---|---|---|
+| 1 | Goal | Improve reliability and availability by migrating the computational module from on-premises to the AWS Global Infrastructure |
+| 2 | Compute | The migration uses Amazon EC2 capacity in the US East (N. Virginia) Region |
+| 3 | Regions and AZs | A Region is a geographical cluster of data centers with three or more Availability Zones, providing a 99.99 percent SLA. Each AZ is one or more discrete data centers with redundant power, networking, and connectivity |
+| 4 | Storage | The module's data resides on an Amazon EBS volume attached to the EC2 instance; EBS provides high-performance block storage optimized for EC2 |
+| 5 | Access | The module is reachable through its IP address or a DNS name (the lab shows `192.168.2.1` and `example.com` as illustrative values) |
+| 6 | Availability | Running the module on separate EC2 instances across multiple AZs improves availability; AZs are identified by a Region code plus a letter (for example `us-east-1a`) |
+
+## Key Concepts
+
+- **Region:** A geographic area containing multiple isolated Availability Zones.
+- **Availability Zone (AZ):** One or more discrete data centers with independent power, networking, and connectivity. Spreading instances across AZs protects against single-zone failure.
+- **Amazon EC2:** Resizable virtual servers that run the workload.
+- **Amazon EBS:** Block storage volumes attached to EC2 instances; a volume lives in one AZ and attaches to instances in that same AZ.
+- **Public IP / DNS name:** How clients reach an instance. (`192.168.2.1`, used as an example in the lab, is in a private address range; a real public IP would be assigned by AWS, ideally an Elastic IP or a DNS record.)
+- **High availability:** Designing so that no single component or zone is a single point of failure.
+
+## Hands-On Reproduction
+
+These steps are standard AWS practice for building the same layout and are **not** taken from the lab screens. They assume a default VPC with a subnet in each target AZ.
+
+### Prerequisites
+
+- An AWS account and the [AWS CLI](https://aws.amazon.com/cli/) configured (`aws configure`)
+- An existing EC2 key pair and a security group allowing the traffic your module needs (for example, SSH from your IP only)
+
+### 1. Confirm the Availability Zones
+
+```bash
+aws ec2 describe-availability-zones --region us-east-1 \
+  --query "AvailabilityZones[].ZoneName" --output text
+```
+
+### 2. Find a subnet in each AZ
+
+```bash
+aws ec2 describe-subnets --region us-east-1 \
+  --query "Subnets[].[AvailabilityZone,SubnetId]" --output table
+```
+
+### 3. Launch one instance per AZ
+
+Replace the placeholders with your own values.
+
+```bash
+# Module A in us-east-1a
+aws ec2 run-instances --region us-east-1 \
+  --image-id <AMAZON_LINUX_AMI_ID> --instance-type t3.micro \
+  --key-name <KEY_NAME> --security-group-ids <SG_ID> \
+  --subnet-id <SUBNET_ID_IN_us-east-1a> \
+  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=module-a}]'
+
+# Module B in us-east-1b
+aws ec2 run-instances --region us-east-1 \
+  --image-id <AMAZON_LINUX_AMI_ID> --instance-type t3.micro \
+  --key-name <KEY_NAME> --security-group-ids <SG_ID> \
+  --subnet-id <SUBNET_ID_IN_us-east-1b> \
+  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=module-b}]'
+```
+
+Each instance gets a root EBS volume automatically.
+
+### 4. (Optional) Add a dedicated data volume per instance
+
+An EBS volume must be created in the **same AZ** as the instance it attaches to.
+
+```bash
+aws ec2 create-volume --availability-zone us-east-1a --size 8 --volume-type gp3
+aws ec2 attach-volume --volume-id <VOLUME_ID_A> --instance-id <INSTANCE_ID_A> --device /dev/sdf
+# Repeat for us-east-1b with the second instance
+```
+
+### 5. Verify placement
+
+```bash
+aws ec2 describe-instances --region us-east-1 \
+  --query "Reservations[].Instances[].[Tags[?Key=='Name']|[0].Value,Placement.AvailabilityZone,PublicIpAddress]" \
+  --output table
+```
+
+### Clean up
+
+```bash
+aws ec2 terminate-instances --region us-east-1 --instance-ids <INSTANCE_ID_A> <INSTANCE_ID_B>
+# Delete any extra data volumes you created to avoid charges
+```
+
+## Limitations and Design Notes
+
+| Topic | Notes |
+|---|---|
+| No automatic failover in this design | Two instances in two AZs give redundancy, but something must route traffic away from a failed instance. A real deployment would add a load balancer or DNS health checks |
+| EBS is zonal | An EBS volume lives in one AZ. Data is not copied between the two modules' volumes unless you add replication or use snapshots |
+| Stateful workloads | If module A and module B must share state, use a replicated or shared data layer rather than two independent volumes |
+| Illustrative addressing | The IP and domain in the lab are examples only |
+| Cost | Running two instances plus volumes costs more than one; stop or terminate lab resources when finished |
+
+## Skills Demonstrated
+
+- Explaining AWS Regions, Availability Zones, and why multi-AZ design improves availability
+- Mapping an on-premises workload to EC2 and EBS
+- Understanding how clients reach cloud workloads through IP addresses and DNS
+- Reading and reasoning about an AWS architecture diagram
+- Identifying single points of failure and remaining gaps in a design
+
+## Possible Extensions
+
+- Add an **Application Load Balancer** with health checks across both AZs
+- Use **Auto Scaling groups** spanning both AZs to replace failed instances automatically
+- Add **EBS snapshots** (or AWS Backup) for recovery
+- Use **Route 53** health checks and failover routing
+- Define the stack with **CloudFormation** or **Terraform** so it is repeatable
+- Monitor with **Amazon CloudWatch** alarms
+
+## Author
+
+**Piyush Bhadange**
+BE in Electronics and Telecommunication Engineering, cloud computing intern
+GitHub: [bhadangepiyush-droid](https://github.com/bhadangepiyush-droid)
