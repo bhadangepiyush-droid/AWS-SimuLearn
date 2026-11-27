@@ -1,0 +1,194 @@
+# Amazon S3 Static Website Hosting: Architecture Walkthrough
+
+A guided AWS lab that works through a realistic scenario: a **city beach-wave information portal** is unreliable on a traditional web server, and the proposed fix is to **migrate it to Amazon S3 static website hosting**. The lab walks through the solution in 10 steps, from what S3 is, to how a bucket policy grants public read access, to how a browser request is served and how the root document can be renamed.
+
+> **Scope note:** This repository documents a **guided, architecture-level walkthrough** of S3 static website hosting. It contains no application code. Section [Hands-On Reproduction](#hands-on-reproduction) provides standard CLI steps to build the same setup yourself, and is clearly separate from what the walkthrough itself covered.
+
+---
+
+## Table of Contents
+
+1. [Scenario](#scenario)
+2. [Solution Overview](#solution-overview)
+3. [Architecture](#architecture)
+4. [The 10 Steps](#the-10-steps)
+5. [Key Concepts](#key-concepts)
+6. [Hands-On Reproduction](#hands-on-reproduction)
+7. [Limitations and Trade-offs](#limitations-and-trade-offs)
+8. [Skills Demonstrated](#skills-demonstrated)
+9. [Possible Extensions](#possible-extensions)
+10. [Author](#author)
+
+---
+
+## Scenario
+
+| Item | Detail |
+|---|---|
+| Solution request | Improve website reliability by migrating to Amazon S3 static website hosting |
+| Users | City residents |
+| Application | City web portal that publishes beach wave information |
+| Platform | AWS Cloud |
+| Core services | Amazon S3 bucket, S3 bucket policy |
+
+Residents visit the portal to check wave conditions. Moving it from server-based hosting to S3 removes the need to manage a web server and lets the site handle traffic spikes without capacity planning.
+
+## Solution Overview
+
+The portal is a static site (an HTML file plus supporting assets such as scripts and style sheets). It is stored as objects in an S3 bucket, the bucket is enabled for static website hosting, and a **bucket policy** allows public read access to the objects. Visitors reach the site through a dedicated S3 website URL, and S3 returns the configured root object (`index.html`).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    R[City residents] -->|1. Visit portal| P[City web portal]
+    P -->|2. GET request to website URL| S3[(Amazon S3 bucket<br/>index.html + assets)]
+    S3 -->|3. Retrieve root object| P
+    P -->|4. Receive wave info| R
+    BP[Bucket policy<br/>JSON, s3:GetObject Allow] -->|Configure access| S3
+```
+
+Website endpoint format shown in the walkthrough:
+
+```
+https://<bucketname>.s3-website-<region>.amazonaws.com
+```
+
+## The 10 Steps
+
+| Step | Topic | Takeaway |
+|---|---|---|
+| 1 | Amazon S3 overview | S3 stores and retrieves any amount of data from anywhere on the web |
+| 2 | Buckets and objects | Data is stored as objects (files plus metadata) inside containers called buckets |
+| 3 | Why static hosting | An S3 bucket can host a static site, handling large traffic volumes cost-effectively with no web server to manage |
+| 4 | What goes in the bucket | The HTML file and supporting assets (client-side scripts, style sheets); any bucket can be enabled for static website hosting |
+| 5 | Website URL | A bucket configured for hosting gets a dedicated URL; requests to it make S3 serve the designated root object |
+| 6 | Access control | Access to the bucket and its contents is controlled by permissions defined in a bucket policy |
+| 7 | Bucket policy | A policy, written in JSON, specifies who can access the bucket and which operations they can perform (the example shows `s3:GetObject` with `Effect: Allow`) |
+| 8 | JSON | A standard format that is both human-readable and machine-readable, used widely across AWS |
+| 9 | Request flow | When residents open the portal, browsers send GET requests to the website URL, which serves the `index.html` root object |
+| 10 | Rename root object | The root object can be renamed (for example `index.html` to `waves.html`) with the bucket's website settings updated to reference the new file name |
+
+## Key Concepts
+
+- **Object storage:** S3 stores files as objects with metadata inside buckets, not as a traditional file system.
+- **Static website hosting:** S3 serves HTML, CSS, JavaScript, and other static assets directly over HTTP; there is no server-side code execution.
+- **Root (index) document:** The file S3 returns when a visitor requests the site's base URL.
+- **Bucket policy:** A JSON resource policy attached to the bucket that defines allowed principals, actions, and resources.
+- **Least privilege:** For a public site, grant only `s3:GetObject` (read), never write or list permissions.
+- **Serverless operations:** No servers to patch, scale, or monitor for the hosting layer.
+
+## Hands-On Reproduction
+
+These steps are standard AWS practice for reproducing the architecture and are **not** taken from the walkthrough screens. Replace `YOUR-BUCKET-NAME` with a globally unique name.
+
+### Prerequisites
+
+- An AWS account and the [AWS CLI](https://aws.amazon.com/cli/) configured (`aws configure`)
+- A simple `index.html` (and any CSS/JS assets)
+
+### 1. Create the bucket
+
+```bash
+aws s3 mb s3://YOUR-BUCKET-NAME --region us-east-1
+```
+
+### 2. Allow public bucket policies
+
+New buckets block public access by default. For a public static site, relax the block settings that would prevent a public-read policy:
+
+```bash
+aws s3api put-public-access-block \
+  --bucket YOUR-BUCKET-NAME \
+  --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=false,RestrictPublicBuckets=false
+```
+
+### 3. Enable static website hosting
+
+```bash
+aws s3 website s3://YOUR-BUCKET-NAME/ --index-document index.html --error-document error.html
+```
+
+### 4. Attach a public-read bucket policy
+
+Save as `policy.json`:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PublicReadGetObject",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": ["s3:GetObject"],
+      "Resource": "arn:aws:s3:::YOUR-BUCKET-NAME/*"
+    }
+  ]
+}
+```
+
+```bash
+aws s3api put-bucket-policy --bucket YOUR-BUCKET-NAME --policy file://policy.json
+```
+
+### 5. Upload the site
+
+```bash
+aws s3 cp index.html s3://YOUR-BUCKET-NAME/
+aws s3 cp ./assets s3://YOUR-BUCKET-NAME/assets --recursive
+```
+
+### 6. Test
+
+Open the website endpoint, for example:
+
+```
+http://YOUR-BUCKET-NAME.s3-website-us-east-1.amazonaws.com
+```
+
+### 7. Rename the root object (Step 10 of the walkthrough)
+
+```bash
+aws s3 mv s3://YOUR-BUCKET-NAME/index.html s3://YOUR-BUCKET-NAME/waves.html
+aws s3 website s3://YOUR-BUCKET-NAME/ --index-document waves.html
+```
+
+### Clean up
+
+```bash
+aws s3 rm s3://YOUR-BUCKET-NAME --recursive
+aws s3 rb s3://YOUR-BUCKET-NAME
+```
+
+## Limitations and Trade-offs
+
+| Limitation | Notes |
+|---|---|
+| Static content only | No server-side rendering or dynamic back end; use APIs (for example API Gateway + Lambda) for dynamic features |
+| HTTP only on website endpoint | S3 website endpoints do not serve HTTPS; place **Amazon CloudFront** in front for HTTPS and caching |
+| Public read required | Content is world-readable, so never store sensitive data in the bucket |
+| Misconfiguration risk | An overly broad policy can expose data; scope `Resource` to the bucket's objects and allow only `s3:GetObject` |
+
+## Skills Demonstrated
+
+- Understanding of S3 buckets, objects, and static website hosting
+- Reading and writing JSON-based AWS bucket policies
+- Applying least-privilege access for public content
+- Explaining a request flow from browser to S3 website endpoint
+- Reasoning about reliability, cost, and operational overhead versus server-based hosting
+
+## Possible Extensions
+
+- Add **CloudFront** for HTTPS, caching, and lower latency
+- Use **Route 53** for a custom domain
+- Add **S3 versioning** and **cross-region replication** for recovery
+- Automate deployment with **CloudFormation**, **Terraform**, or a CI/CD pipeline
+- Pull live wave data from an API into the static page using client-side JavaScript
+
+## Author
+
+**Piyush Bhadange**
+BE in Electronics and Telecommunication Engineering, cloud computing intern
+GitHub: [bhadangepiyush-droid](https://github.com/bhadangepiyush-droid)
