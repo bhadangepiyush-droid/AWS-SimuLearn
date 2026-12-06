@@ -1,0 +1,214 @@
+# Explore the Amazon Bedrock Playgrounds
+
+Hands-on lab notes and walkthrough for the **AWS Skill Builder Simulearn** lab *"Explore the Amazon Bedrock Playgrounds"*.
+
+The lab shows how to use the Amazon Bedrock console to test, compare and manage foundation models (FMs) before building them into an application. This repository documents the lab through screenshots taken while working through the **Learn** and **Practice** sections.
+
+---
+
+## Table of Contents
+
+1. [Overview](#overview)
+2. [What I Learned](#what-i-learned)
+3. [Architecture](#architecture)
+4. [Repository Structure](#repository-structure)
+5. [Part 1: Learn (Concepts)](#part-1-learn-concepts)
+6. [Part 2: Practice (Step-by-Step)](#part-2-practice-step-by-step)
+7. [Results and Observations](#results-and-observations)
+8. [Key Takeaways](#key-takeaways)
+9. [Prerequisites](#prerequisites)
+10. [Notes](#notes)
+
+---
+
+## Overview
+
+| Item | Details |
+|---|---|
+| **Platform** | AWS Skill Builder, Simulearn |
+| **Lab title** | Explore the Amazon Bedrock Playgrounds |
+| **Lab structure** | 1 Learn, 2 Practice, 3 DIY |
+| **Main service** | Amazon Bedrock |
+| **Models used** | Amazon Nova 2 Lite, Meta Llama 3 8B Instruct |
+| **Region** | US East (N. Virginia) |
+| **Practice length** | 37 guided steps |
+
+**Solution request:** use the Amazon Bedrock playgrounds to securely evaluate and compare multiple foundation models, so you can pick the best model for a specific use case.
+
+---
+
+## What I Learned
+
+- Find and open Amazon Bedrock and browse the **Model catalog** (serverless models and Marketplace models).
+- Use the **Chat playground** with a single model and tune its configuration.
+- Set **inference parameters**: temperature, Top P, Top K, max output tokens, stop sequences.
+- Turn **model reasoning** on and off and set its length.
+- Use **Compare mode** to run one prompt against two models side by side.
+- Create, test, save and **version prompts** with variables in **Prompt Management**.
+
+---
+
+## Architecture
+
+The lab's solution diagram shows users working through the Amazon Bedrock console, which connects to several foundation models, a chat-based AI playground and a prompt store.
+
+```
+                     +--> AI model A  <-- Prompts (create / test / version)
+                     |
+Users <--> Amazon Bedrock --> AI model B
+ (console)           |
+                     +--> AI model C  <-- Chat-based AI (compare outputs)
+                     |
+                     +--> AI model D
+```
+
+Flow, as shown in the Learn section:
+
+1. Users access different AI models through the Bedrock console.
+2. Prompts are created and tested against the models.
+3. The chat playground invokes the models and returns responses.
+4. Compare mode shows outputs side by side.
+5. Prompt Management saves reusable prompts as versions.
+
+---
+
+## Repository Structure
+
+```
+.
+├── README.md
+├── lab3/            # Learn section: 8 screenshots (steps 1 to 8)
+└── lab3step/        # Practice section: 35 screenshots (steps 2 to 36 of 37)
+```
+
+| Folder | Content |
+|---|---|
+| `lab3/` | Architecture walkthrough from the **Learn** section |
+| `lab3step/` | Console walkthrough from the **Practice** section |
+
+---
+
+## Part 1: Learn (Concepts)
+
+The Learn section is an 8-step animated walkthrough of the architecture.
+
+| Step | Topic |
+|---|---|
+| 1 | Solution overview: different AI models are evaluated and compared on the Bedrock console to find the best fit for a use case |
+| 2 | Amazon Bedrock is a fully managed service giving access to high-performing FMs from leading AI companies and Amazon through one API |
+| 3 | Users access different AI models through the Bedrock console |
+| 4 | Playgrounds provide an environment to test models and parameter values before integrating them into applications |
+| 5 | The playground checks how different models respond in a chat-based AI experience |
+| 6 | **Compare mode** evaluates different models at the same time. One prompt produces side-by-side responses |
+| 7 | **Prompt management** saves, versions and manages prompts. Reusable prompts with variables are tested across models (such as Amazon Nova 2 Lite) and saved as versions that applications call by ID |
+| 8 | Different FMs are explored and tested through prompt versions with various model configurations, then the lab moves on to **Practice** |
+
+---
+
+## Part 2: Practice (Step-by-Step)
+
+### A. Find the model (Steps 2 to 5)
+
+1. In the top search bar, type `bedrock` and choose **Amazon Bedrock** under Services.
+2. On the Bedrock home page, open **Model catalog** (it lists 256 models: 104 serverless, 152 Marketplace).
+3. Under **Providers** on the Serverless tab, choose **Amazon**, then select **Nova 2 Lite**.
+4. Review the model details and click **Open in playground**.
+
+### B. Configure and run a single model (Steps 6 to 13)
+
+| Step | Action |
+|---|---|
+| 6 | Set **Mode** to **Chat** and open the configurations pane |
+| 7 | Set the **System prompt**: *"You are a helpful AI assistant that provides accurate and concise information. Do not include any inappropriate content."* |
+| 8 | Turn **Model reasoning** off, move **Maximum output tokens** to the maximum, add `\n` as a **stop sequence** |
+| 9 | Set **Temperature = 0** and leave **Top P = 0.5**, **Top K = 50**. Prompt: `Explain generative AI and hyperparameters.` then **Run** |
+| 10 | Review the generated response |
+| 11 | Turn **Model reasoning** on, set **Max. reasoning length** to **Medium**, then run the prompt `What is 15% tip on a $47.50 dinner?` |
+| 12 | Review the reasoning output (the reasoning text is redacted in the UI) and the step-by-step answer |
+| 13 | Turn on **Compare mode**. A pop-up warns that the chat will be cleared, so click **Proceed** |
+
+### C. Compare two models (Steps 14 to 23)
+
+| Step | Action |
+|---|---|
+| 14 | Confirm **Nova 2 Lite** is the left model. On the right, click **Select model** |
+| 15 | Choose provider **Meta**, model **Llama 3 8B Instruct**, inference **On demand**, then **Apply** |
+| 16 | Set the same system prompt on the right-hand model |
+| 17 | Set **Maximum output tokens = 2048**, **Temperature = 0** and run `Explain generative AI and hyperparameters.` |
+| 18 | Review the response time of each model. Llama 3 8B shows an informational alert that it does not support image upload (safe to ignore) |
+| 19 | Compare the two generated responses |
+| 20 to 21 | New prompt: *"Create a simulated customer service conversation to demonstrate an AI assistant that helps a customer select the best laptop."* Review both responses |
+| 22 to 23 | New prompt: *"Create a 5-turn conversation between a friendly customer service agent named Alex and a customer named Sarah. Sarah is looking for a lightweight laptop under $700 for travel. Alex should ask 2 clarifying questions and end with a product recommendation."* Review both responses |
+
+### D. Prompt Management (Steps 24 to 36)
+
+| Step | Action |
+|---|---|
+| 24 | Expand the left navigation and, under **Build**, click **Prompt Management** |
+| 25 | Review the **How it works** section and click **Create prompt** |
+| 26 | Name: `CustomerServiceDemo`. Description: *"A prompt for generating realistic customer service conversations about laptops."* Click **Create** |
+| 27 | In the **Prompt builder**, enter the 5-turn prompt, replacing the product with a variable: `{{product}}` |
+| 28 | In **Configurations**, click **Select model** |
+| 29 | Choose **Amazon, Nova 2 Lite**, inference profile **GLOBAL Amazon Nova 2 Lite**, then **Apply** |
+| 30 | Set **Max output tokens = 65535**, **Temperature = 0**, **Top P = 0.9**, **Top K = 50** |
+| 31 | Under **Test variables**, set `product` = `laptop` |
+| 32 | Click **Test**, review the generated conversation, then click **Save draft** |
+| 33 | Review the success message ("Prompt: CustomerServiceDemo was successfully saved") and go to the prompt via the breadcrumb |
+| 34 | On **Prompt details**, review the overview and click **Create version** |
+| 35 | Review the "Successfully published version 1" message |
+| 36 | Review **Prompt versions**: `Version 1` now exists |
+
+---
+
+## Results and Observations
+
+Latency and token counts shown in the playground for the two models (input tokens, output tokens, latency):
+
+| Prompt | Nova 2 Lite | Llama 3 8B Instruct |
+|---|---|---|
+| Explain generative AI and hyperparameters | 108 / 2,490 / 14,650 ms | 43 / 417 / 4,290 ms |
+| Laptop customer-service conversation | 1,385 / 2,673 / 22,758 ms | 488 / 745 / 8,685 ms |
+| 5-turn Alex and Sarah conversation | 3,388 / 2,716 / 17,649 ms | 1,289 / 462 / 4,700 ms |
+
+Observations:
+
+- **Llama 3 8B Instruct** responded faster on all three prompts and produced shorter outputs.
+- **Nova 2 Lite** produced longer, more detailed answers and has a reasoning option, but with higher latency in this lab.
+- Nova 2 Lite with **model reasoning** on answered the tip calculation with a step-by-step breakdown (input 1,317 / output 1,021 / 4,440 ms).
+- Side-by-side comparison makes it easy to trade off response quality, length and latency for a given use case.
+
+> These figures come from a single run in a simulated lab environment, so treat them as illustrative rather than as benchmarks.
+
+---
+
+## Key Takeaways
+
+- **Playgrounds** let you experiment with FMs and prompts before writing any application code.
+- **Temperature** controls randomness, while **Top P** (nucleus sampling) and **Top K** limit which tokens the model can pick from.
+- A **token** is the smallest unit of text an LLM processes. **Stop sequences** tell the model when to stop generating.
+- **Compare mode** is the quickest way to choose the right model for a task.
+- **Prompt Management** gives reusable prompts with `{{variables}}`, saved as **draft** and then immutable **versions** that applications can call by ID.
+- Clear, specific prompts with explicit constraints (length, turns, number of questions) give more predictable output.
+
+---
+
+## Prerequisites
+
+- An AWS account (the lab provisions a temporary sandbox account for you)
+- Access to AWS Skill Builder
+- Basic familiarity with generative AI and the AWS Management Console
+
+---
+
+## Notes
+
+- The Practice screenshots start at step 2. Step 1 and the **DIY** section are not included here.
+- All work was done inside the AWS Skill Builder Simulearn sandbox, which is provisioned for the lab and torn down afterwards.
+- Screenshots may contain account identifiers from the sandbox. Review and redact them before publishing this repository publicly.
+
+---
+
+## References
+
+- [Amazon Bedrock documentation](https://docs.aws.amazon.com/bedrock/)
+- [AWS Skill Builder](https://skillbuilder.aws/)
